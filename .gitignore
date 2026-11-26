@@ -1,12 +1,17 @@
 # Configuração local com senhas (use .env.example como modelo)
 .env
+.env.*
+!.env.example
 
 # Dependências do Composer, se forem adicionadas
 /vendor/
 
-# Logs e arquivos baixados pela aplicação
+# Logs, backups e arquivos baixados pela aplicação
 *.log
+error_log
 backup-estoque-*.sql
+*.sql.gz
+*.bak
 produtos-*.csv
 
 # Editores e sistema operacional
