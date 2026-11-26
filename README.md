@@ -2,6 +2,20 @@
 
 Aplicação web em PHP e MySQL para cadastrar, consultar, editar, pesquisar e excluir produtos de um estoque, com login, perfis de acesso, exportação CSV e backup.
 
+Feita em PHP puro, sem frameworks, para praticar os fundamentos de uma aplicação web segura: organização em camadas, consultas preparadas, controle de sessão e permissões, tratamento de falhas e testes automatizados.
+
+## Telas
+
+<!-- Para gerar dados de exemplo antes dos prints: php scripts/popular-exemplos.php -->
+<!-- Salve as imagens em docs/screenshots/ e remova os comentários abaixo. -->
+
+<!-- ![Lista de produtos com filtros e resumo do estoque](docs/screenshots/lista-produtos.png) -->
+<!-- ![Cadastro de produto com validação](docs/screenshots/cadastro-produto.png) -->
+<!-- ![Gestão de usuários e perfis](docs/screenshots/usuarios.png) -->
+<!-- ![Tela de login](docs/screenshots/login.png) -->
+
+*Prints em breve.*
+
 ## Recursos
 
 - **CRUD de produtos:** nome, descrição, preço unitário, quantidade disponível e estoque mínimo.
@@ -12,6 +26,13 @@ Aplicação web em PHP e MySQL para cadastrar, consultar, editar, pesquisar e ex
 - **Exportação CSV** dos resultados filtrados e **backup SQL** completo (somente administrador).
 - **Segurança:** consultas preparadas (PDO), escape de HTML, proteção CSRF, cabeçalhos de segurança (CSP, anti-clickjacking) e apenas a pasta `public/` exposta na web.
 - Layout responsivo para computador e celular.
+
+## Tecnologias
+
+- **Back-end:** PHP 8 (sem frameworks), PDO e sessões nativas
+- **Banco de dados:** MySQL 8 (InnoDB, utf8mb4)
+- **Front-end:** HTML, CSS e JavaScript puro, sem bibliotecas
+- **Testes:** script PHP sem dependências e suíte de integração em Python 3 (biblioteca padrão), com MySQL e servidor PHP temporários
 
 ## Requisitos
 
@@ -36,6 +57,12 @@ php -S localhost:8000 -t public
 ```
 
 Acesse `http://localhost:8000` e entre com o e-mail e a senha do administrador.
+
+Para testar com dados prontos, insira 52 produtos fictícios (só funciona com a tabela vazia):
+
+```bash
+php scripts/popular-exemplos.php
+```
 
 ### Usando XAMPP / WAMP
 
@@ -70,6 +97,24 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON gerenciador_produtos.* TO 'estoque_app'@
 
 Coloque esse usuário e a senha em `DB_USER` e `DB_PASSWORD`. Migrações e restaurações de backup continuam sendo feitas com um usuário administrativo.
 
+## Primeiro administrador e recuperação de acesso
+
+Não há conta padrão. Depois de criar o banco e o `.env`, crie o primeiro administrador pelo terminal:
+
+```bash
+php scripts/criar-admin.php "Seu Nome" "seu-email@example.com"
+```
+
+A senha é pedida no terminal, sem aparecer na tela (mínimo de 12 caracteres e até 72 bytes), e nunca é passada como argumento. Para automação, o script também lê a variável `ESTOQUE_ADMIN_PASSWORD`. Ele se recusa a rodar se já existir um administrador; os demais acessos são criados na tela **Usuários**.
+
+Se perder a senha do administrador:
+
+```bash
+php scripts/definir-admin.php
+```
+
+O script pede o e-mail e a nova senha (com confirmação). Se a conta existir, ele redefine a senha, torna a conta administradora ativa, remove o bloqueio e encerra as sessões abertas, mas só depois de pedir confirmação. Se a conta não existir, ele cria uma nova conta de administrador.
+
 ## Perfis e permissões
 
 | Perfil | Consultar, buscar e exportar CSV | Cadastrar e editar | Excluir produtos | Usuários e backup |
@@ -78,7 +123,7 @@ Coloque esse usuário e a senha em `DB_USER` e `DB_PASSWORD`. Migrações e rest
 | Editor | Sim | Sim | Não | Não |
 | Administrador | Sim | Sim | Sim | Sim |
 
-- Não há conta ou senha padrão nem cadastro público. O script `criar-admin.php` se recusa a criar um segundo administrador; os demais acessos são criados na tela **Usuários**. Para execução automatizada, o script aceita a senha na variável `ESTOQUE_ADMIN_PASSWORD`.
+- Não há conta ou senha padrão nem cadastro público (veja [Primeiro administrador](#primeiro-administrador-e-recuperação-de-acesso)).
 - As permissões são verificadas no servidor a cada requisição. Alterar perfil, redefinir senha ou desativar uma conta encerra as sessões abertas dela. O administrador não pode alterar a própria conta pela tela de usuários, e sempre resta ao menos um administrador ativo.
 - Sessões expiram após 30 minutos sem atividade ou 8 horas de uso. Após 5 senhas incorretas no login, a conta fica bloqueada por 15 minutos (um administrador pode desbloqueá-la salvando o acesso). Na troca de senha, 5 erros da senha atual encerram a sessão.
 - Cookies usam `HttpOnly` e `SameSite=Lax`, e recebem `Secure` sob HTTPS. Ao publicar, configure HTTPS no servidor.
@@ -141,7 +186,13 @@ python3 tests/database-errors.py
 python3 tests/mysql-integration.py
 ```
 
-A suíte de integração inicializa uma instância MySQL temporária e um servidor PHP próprios, com portas, socket e credenciais exclusivos; não usa o MySQL do projeto nem as variáveis `DB_*` locais. Os 31 testes cobrem instalação e migrações, os quatro fluxos do CRUD, busca, filtros, ordenação e paginação, escape HTML, CSRF, cabeçalhos de segurança, arquivos privados não servidos, falhas SQL, autenticação, permissões, sessões, CSV e backup com restauração real. Ao final, tudo é removido.
+A suíte de integração inicializa uma instância MySQL temporária e um servidor PHP próprios, com portas, socket e credenciais exclusivos; não usa o MySQL do projeto nem as variáveis `DB_*` locais. Os 33 testes cobrem instalação e migrações, os quatro fluxos do CRUD, busca, filtros, ordenação e paginação, escape HTML, CSRF, cabeçalhos de segurança, arquivos privados não servidos, falhas SQL, autenticação, permissões, sessões, CSV, backup com restauração real e os scripts de terminal. Ao final, tudo é removido.
+
+Para verificar a sintaxe de todos os arquivos PHP:
+
+```bash
+for f in $(git ls-files '*.php'); do php -l "$f"; done
+```
 
 ## Estrutura
 
@@ -171,8 +222,13 @@ gerenciador-produtos/
 ├── templates/              # HTML das páginas (layout, formulários, listas)
 ├── config/                 # Leitura do .env e conexão PDO
 ├── migrations/             # Atualizações de bancos existentes
-├── scripts/criar-admin.php # Criação do primeiro administrador (terminal)
-├── tests/
+├── scripts/                # Ferramentas de terminal
+│   ├── criar-admin.php     # Primeiro administrador
+│   ├── definir-admin.php   # Recuperação de acesso de administrador
+│   ├── popular-exemplos.php  # Produtos fictícios para testes e prints
+│   └── lib/terminal.php    # Funções comuns dos scripts
+├── tests/                  # Testes de regressão e de integração
+├── docs/screenshots/       # Imagens usadas neste README
 ├── database.sql            # Criação do banco do zero
 ├── .env.example
 ├── .htaccess               # Redireciona para public/ no Apache/XAMPP
@@ -191,3 +247,11 @@ As tabelas ainda não se relacionam, por isso não há chaves estrangeiras.
 ## Licença
 
 Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
+
+## Contato
+
+Feito por **Suiany Xavier**.
+
+- GitHub: [github.com/Suiany-Xavier](https://github.com/Suiany-Xavier)
+- LinkedIn: [linkedin.com/in/SEU-PERFIL](https://www.linkedin.com/in/SEU-PERFIL) <!-- troque pelo seu perfil -->
+
