@@ -17,35 +17,15 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../src/banco.php';
 require_once __DIR__ . '/../src/autenticacao.php';
 require_once __DIR__ . '/../src/usuarios.php';
+require_once __DIR__ . '/lib/terminal.php';
 
 function perguntar(string $rotulo, bool $oculto = false): string
 {
     fwrite(STDOUT, $rotulo);
-    $ocultar = $oculto && stream_isatty(STDIN) && PHP_OS_FAMILY !== 'Windows' && is_callable('shell_exec');
-    if ($ocultar) {
-        shell_exec('stty -echo');
-    }
-    try {
-        $linha = fgets(STDIN);
-    } finally {
-        if ($ocultar) {
-            shell_exec('stty echo');
-            fwrite(STDOUT, "\n");
-        }
-    }
-    if ($linha === false) {
-        fwrite(STDERR, "\nEntrada encerrada. Nada foi alterado.\n");
-        exit(1);
-    }
-    return rtrim($linha, "\r\n");
-}
-
-function falhar(string $mensagem): never
-{
-    fwrite(STDERR, $mensagem . "\n");
-    exit(1);
+    return lerLinhaTerminal($oculto) ?? falhar("\nEntrada encerrada. Nada foi alterado.");
 }
 
 // 1. E-mail
@@ -65,8 +45,8 @@ if (!hash_equals($senha, perguntar('Confirme a senha: ', true))) {
 
 // 3. Conexão via .env
 try {
-    $pdo = conectarBanco();
-} catch (Throwable $erro) {
+    $pdo = db();
+} catch (Throwable) {
     falhar('Não foi possível conectar ao banco. Confira DB_HOST, DB_PORT, DB_NAME, DB_USER e DB_PASSWORD no .env.');
 }
 
@@ -96,7 +76,7 @@ try {
         if ($erro = validarNomeUsuario($nome)) {
             falhar($erro);
         }
-        criarUsuarioPdo($pdo, $nome, $email, $senha);
+        criarUsuario($nome, $email, $senha, 'admin');
         fwrite(STDOUT, "Administrador criado.\n");
     }
     fwrite(STDOUT, "Acesse login.php e entre com {$email}.\n");
@@ -104,12 +84,4 @@ try {
     falhar(emailDuplicado($erro)
         ? 'Esse e-mail acabou de ser cadastrado por outro processo. Rode o script de novo.'
         : 'Erro no banco. Confira se as migrações foram aplicadas (tabela usuarios).');
-}
-
-function criarUsuarioPdo(PDO $pdo, string $nome, string $email, string $senha): void
-{
-    $stmt = $pdo->prepare(
-        "INSERT INTO usuarios (nome, email, senha_hash, perfil) VALUES (:nome, :email, :senha, 'admin')"
-    );
-    $stmt->execute(['nome' => $nome, 'email' => $email, 'senha' => hashSenha($senha)]);
 }

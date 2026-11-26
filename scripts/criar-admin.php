@@ -14,31 +14,19 @@ if (PHP_SAPI !== 'cli') {
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../src/autenticacao.php';
 require_once __DIR__ . '/../src/usuarios.php';
+require_once __DIR__ . '/lib/terminal.php';
 if ($argc !== 3) {
-    fwrite(STDERR, "Uso: php scripts/criar-admin.php \"Nome\" \"email@example.com\"\n");
-    exit(1);
+    falhar('Uso: php scripts/criar-admin.php "Nome" "email@example.com"');
 }
 $senha = getenv('ESTOQUE_ADMIN_PASSWORD');
 if ($senha === false) {
     fwrite(STDOUT, 'Senha do administrador (mínimo 12 caracteres): ');
-    $ocultar = stream_isatty(STDIN) && PHP_OS_FAMILY !== 'Windows' && is_callable('shell_exec');
-    if ($ocultar) {
-        shell_exec('stty -echo');
-    }
-    try {
-        $senha = rtrim(fgets(STDIN) ?: '', "\r\n");
-    } finally {
-        if ($ocultar) {
-            shell_exec('stty echo');
-        }
-        fwrite(STDOUT, "\n");
-    }
+    $senha = lerLinhaTerminal(true) ?? '';
 }
 $dados = ['nome' => trim($argv[1]), 'email' => strtolower(trim($argv[2])), 'perfil' => 'admin', 'senha' => $senha];
 $erros = validarDadosUsuario($dados);
 if ($erros) {
-    fwrite(STDERR, implode("\n", $erros) . "\n");
-    exit(1);
+    falhar(implode("\n", $erros));
 }
 try {
     $pdo = conectarBanco();
@@ -47,8 +35,7 @@ try {
     }
     try {
         if ((int) $pdo->query("SELECT COUNT(*) FROM usuarios WHERE perfil = 'admin'")->fetchColumn() > 0) {
-            fwrite(STDERR, "Já existe um administrador. Use a tela de usuários para criar outros acessos.\n");
-            exit(1);
+            falhar('Já existe um administrador. Use a tela de usuários para criar outros acessos.');
         }
         $stmt = $pdo->prepare(
             "INSERT INTO usuarios (nome, email, senha_hash, perfil) VALUES (:nome, :email, :senha, 'admin')"
@@ -59,23 +46,11 @@ try {
     }
     fwrite(STDOUT, "Administrador criado. Acesse login.php para entrar.\n");
 } catch (PDOException $erro) {
-    // A mensagem do driver não contém senhas; parâmetros SQL e stack trace não são exibidos.
-    $dicas = [
-        1044 => 'O usuário do banco não tem acesso a DB_NAME: confira DB_USER e as permissões (GRANT).',
-        1045 => 'Usuário ou senha do banco recusados: confira DB_USER/DB_PASSWORD '
-            . '(variáveis exportadas no shell têm prioridade sobre o .env).',
-        1049 => 'O banco DB_NAME não existe: importe database.sql.',
+    falhar("Não foi possível criar o administrador.\n" . explicarErroBanco($erro, [
         1146 => 'A tabela usuarios não existe: aplique migrations/002_login_permissoes.sql.',
         1054 => 'A tabela usuarios está desatualizada: aplique as migrações.',
         1062 => 'Esse e-mail já está cadastrado.',
-        2002 => 'Servidor MySQL inacessível: confira se ele está rodando e DB_HOST/DB_PORT.',
-    ];
-    $codigo = $erro->errorInfo[1] ?? null;
-    fwrite(STDERR, "Não foi possível criar o administrador.\n"
-        . ($dicas[$codigo] ?? 'Erro no banco.') . "\n"
-        . 'Detalhe: ' . $erro->getMessage() . "\n");
-    exit(1);
+    ]));
 } catch (Throwable $erro) {
-    fwrite(STDERR, 'Não foi possível criar o administrador: ' . get_class($erro) . ': ' . $erro->getMessage() . "\n");
-    exit(1);
+    falhar('Não foi possível criar o administrador: ' . get_class($erro) . ': ' . $erro->getMessage());
 }

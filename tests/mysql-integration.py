@@ -674,6 +674,52 @@ class MySQLIntegration(unittest.TestCase):
         self.assertIn('action="login.php"', self.request('index.php')[1])
         self.login_as('admin@example.test', self.admin_password)
 
+    def run_script(self, name, stdin=""):
+        return subprocess.run(["php", str(ROOT / "scripts" / name)], env=self.env, input=stdin,
+                              text=True, capture_output=True, timeout=30)
+
+    def test_sample_data_script_only_fills_empty_table(self):
+        result = self.run_script("popular-exemplos.php")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("52 produtos inseridos.", result.stdout)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM produtos;"), "52")
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM produtos WHERE quantidade <= estoque_minimo;"),
+                         re.search(r"Para repor: (\d+)", result.stdout).group(1))
+        result = self.run_script("popular-exemplos.php")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Nada foi inserido.", result.stderr)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM produtos;"), "52")
+
+    def test_define_admin_script_resets_existing_and_creates_new(self):
+        result = self.run_script("definir-admin.php", "admin@example.test\nSenha-diferente-1\nOutra-senha-12\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("As senhas não conferem.", result.stderr)
+        self.login_as("admin@example.test", self.admin_password)
+
+        user_id = self.add_user("consulta")
+        self.sql(f"UPDATE usuarios SET ativo = 0, tentativas = 5, bloqueado_ate = UTC_TIMESTAMP() + INTERVAL 1 HOUR WHERE id = {user_id};")
+        result = self.run_script("definir-admin.php", "outro@example.test\nRecuperada-senha-1\nRecuperada-senha-1\nn\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Cancelado.", result.stderr)
+        self.assertEqual(self.sql(f"SELECT perfil, ativo FROM usuarios WHERE id = {user_id};"), "consulta\t0")
+
+        result = self.run_script("definir-admin.php", "Outro@Example.test\nRecuperada-senha-1\nRecuperada-senha-1\ns\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.sql(f"SELECT perfil, ativo, tentativas, bloqueado_ate IS NULL, versao_sessao FROM usuarios WHERE id = {user_id};"),
+                         "admin\t1\t0\t1\t2")
+        self.login_as("outro@example.test", "Recuperada-senha-1")
+
+        result = self.run_script("definir-admin.php", "novo@example.test\nNova-senha-admin-1\nNova-senha-admin-1\nNova Admin\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Administrador criado.", result.stdout)
+        self.assertEqual(self.sql("SELECT nome, perfil, ativo FROM usuarios WHERE email = 'novo@example.test';"),
+                         "Nova Admin\tadmin\t1")
+        self.login_as("novo@example.test", "Nova-senha-admin-1")
+
+        result = self.run_script("definir-admin.php", "email-invalido\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Informe um e-mail válido", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

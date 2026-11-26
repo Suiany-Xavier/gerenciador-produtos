@@ -15,6 +15,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/lib/terminal.php';
 
 // [nome, descrição, preço, quantidade, estoque mínimo]
 // Reposição = quantidade <= estoque mínimo (mesma regra de precisaRepor() em src/produtos.php).
@@ -89,9 +90,8 @@ try {
     try {
         $existentes = (int) $pdo->query('SELECT COUNT(*) FROM produtos')->fetchColumn();
         if ($existentes > 0) {
-            fwrite(STDERR, "A tabela produtos já tem {$existentes} produto(s). Nada foi inserido.\n"
-                . "Este script só insere exemplos em uma tabela vazia.\n");
-            exit(1);
+            falhar("A tabela produtos já tem {$existentes} produto(s). Nada foi inserido.\n"
+                . 'Este script só insere exemplos em uma tabela vazia.');
         }
 
         // criado_em escalonado (do mais antigo ao mais recente) para a ordenação por data fazer sentido.
@@ -134,21 +134,10 @@ try {
         number_format(max($precos), 2, ',', '.')
     ));
 } catch (PDOException $erro) {
-    $dicas = [
-        1044 => 'O usuário do banco não tem acesso a DB_NAME: confira DB_USER e as permissões (GRANT).',
-        1045 => 'Usuário ou senha do banco recusados: confira DB_USER/DB_PASSWORD '
-            . '(variáveis exportadas no shell têm prioridade sobre o .env).',
-        1049 => 'O banco DB_NAME não existe: importe database.sql.',
+    falhar("Não foi possível inserir os exemplos. Nenhum produto foi gravado.\n" . explicarErroBanco($erro, [
         1146 => 'A tabela produtos não existe: importe database.sql.',
         1054 => 'A tabela produtos está desatualizada: aplique as migrações.',
-        2002 => 'Servidor MySQL inacessível: confira se ele está rodando e DB_HOST/DB_PORT.',
-    ];
-    $codigo = $erro->errorInfo[1] ?? null;
-    fwrite(STDERR, "Não foi possível inserir os exemplos. Nenhum produto foi gravado.\n"
-        . ($dicas[$codigo] ?? 'Erro no banco.') . "\n"
-        . 'Detalhe: ' . $erro->getMessage() . "\n");
-    exit(1);
+    ]));
 } catch (Throwable $erro) {
-    fwrite(STDERR, 'Não foi possível inserir os exemplos: ' . get_class($erro) . ': ' . $erro->getMessage() . "\n");
-    exit(1);
+    falhar('Não foi possível inserir os exemplos: ' . get_class($erro) . ': ' . $erro->getMessage());
 }
