@@ -58,8 +58,24 @@ try {
         $pdo->query("SELECT RELEASE_LOCK('estoque_primeiro_admin')");
     }
     fwrite(STDOUT, "Administrador criado. Acesse login.php para entrar.\n");
+} catch (PDOException $erro) {
+    // A mensagem do driver não contém senhas; parâmetros SQL e stack trace não são exibidos.
+    $dicas = [
+        1044 => 'O usuário do banco não tem acesso a DB_NAME: confira DB_USER e as permissões (GRANT).',
+        1045 => 'Usuário ou senha do banco recusados: confira DB_USER/DB_PASSWORD '
+            . '(variáveis exportadas no shell têm prioridade sobre o .env).',
+        1049 => 'O banco DB_NAME não existe: importe database.sql.',
+        1146 => 'A tabela usuarios não existe: aplique migrations/002_login_permissoes.sql.',
+        1054 => 'A tabela usuarios está desatualizada: aplique as migrações.',
+        1062 => 'Esse e-mail já está cadastrado.',
+        2002 => 'Servidor MySQL inacessível: confira se ele está rodando e DB_HOST/DB_PORT.',
+    ];
+    $codigo = $erro->errorInfo[1] ?? null;
+    fwrite(STDERR, "Não foi possível criar o administrador.\n"
+        . ($dicas[$codigo] ?? 'Erro no banco.') . "\n"
+        . 'Detalhe: ' . $erro->getMessage() . "\n");
+    exit(1);
 } catch (Throwable $erro) {
-    fwrite(STDERR, "Não foi possível criar o administrador. "
-        . "Verifique o banco, a migração e se o e-mail já está cadastrado.\n");
+    fwrite(STDERR, 'Não foi possível criar o administrador: ' . get_class($erro) . ': ' . $erro->getMessage() . "\n");
     exit(1);
 }

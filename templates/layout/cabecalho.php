@@ -25,7 +25,7 @@ $classeAtiva = static fn (string $pagina): string => $paginaAtual === $pagina ? 
     <aside class="sidebar">
         <a class="brand" href="index.php" aria-label="Estoque, página inicial">
             <span class="brand-mark" aria-hidden="true">E</span>
-            <span class="brand-copy"><strong>estoque</strong><small>gestão simples</small></span>
+            <span class="brand-copy"><strong>Estoque</strong><small>Gestão simples</small></span>
         </a>
         <div class="nav-label">MENU</div>
         <nav class="main-nav" aria-label="Navegação principal">
