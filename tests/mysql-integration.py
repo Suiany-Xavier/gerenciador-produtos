@@ -476,12 +476,17 @@ class MySQLIntegration(unittest.TestCase):
 
     def test_authentication_migration(self):
         self.create()
+        def structure():
+            return re.sub(r' AUTO_INCREMENT=\d+', '', self.sql('SHOW CREATE TABLE usuarios;'))
+        fresh_structure = structure()
         self.sql('DROP TABLE usuarios;')
         migration = (ROOT / 'migrations/002_login_permissoes.sql').read_text()
         self.sql(migration)
         self.sql(migration)
         self.assertEqual(self.sql('SELECT COUNT(*) FROM produtos;'), '1')
         self.assertEqual(self.sql('SELECT COUNT(*) FROM usuarios;'), '0')
+        # Banco migrado e banco criado pelo database.sql terminam com a mesma estrutura.
+        self.assertEqual(structure(), fresh_structure)
 
     def test_expired_sessions(self):
         for field, seconds in [('atividade', 1900), ('inicio', 29000)]:
