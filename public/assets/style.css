@@ -20,7 +20,10 @@ html { min-width: 320px; }
 body { margin: 0; background: var(--canvas); color: var(--ink); font-family: 'DM Sans', sans-serif; font-size: 14px; -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; }
 button, input, textarea, select { font: inherit; }
-.app-shell { min-height: 100vh; }
+.app-shell { position: relative; min-height: 100vh; }
+/* Fundo da barra lateral em toda a altura da página: a .sidebar fixa cobre só a janela,
+   e prints de página inteira mostravam a coluna cortada abaixo da primeira tela. */
+.app-shell::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 244px; background: #fff; border-right: 1px solid #edecf2; }
 .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 5; display: flex; flex-direction: column; width: 244px; padding: 31px 19px 24px; background: #fff; border-right: 1px solid #edecf2; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
 .brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--violet); color: white; font: 800 19px 'Manrope', sans-serif; box-shadow: 0 6px 14px #6d5ce84a; }
@@ -198,13 +201,14 @@ tbody tr:nth-child(3n) .product-avatar { background: #fff3e9; color: #d8904f; }
 
 @media (max-width: 1050px) {
     .main-area { padding: 0 28px; }
-    .sidebar { width: 215px; }
+    .sidebar, .app-shell::before { width: 215px; }
     .main-area { margin-left: 215px; }
     .form-layout { grid-template-columns: minmax(0, 1fr) 220px; }
     th, td { padding-right: 9px; padding-left: 9px; }
 }
 @media (max-width: 760px) {
     .sidebar { position: static; width: auto; height: auto; padding: 13px 18px; border-right: 0; border-bottom: 1px solid #edecf2; }
+    .app-shell::before { display: none; }
     .brand { padding: 0; }
     .brand-mark { width: 34px; height: 34px; border-radius: 10px; }
     .nav-label, .sidebar-bottom { display: none; }
