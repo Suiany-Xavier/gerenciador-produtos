@@ -6,15 +6,13 @@ Feita em PHP puro, sem frameworks, para praticar os fundamentos de uma aplicaç�
 
 ## Telas
 
-<!-- Para gerar dados de exemplo antes dos prints: php scripts/popular-exemplos.php -->
-<!-- Salve as imagens em docs/screenshots/ e remova os comentários abaixo. -->
+![Lista de produtos com filtros e resumo do estoque](docs/screenshots/lista-produtos.png)
 
-<!-- ![Lista de produtos com filtros e resumo do estoque](docs/screenshots/lista-produtos.png) -->
-<!-- ![Cadastro de produto com validação](docs/screenshots/cadastro-produto.png) -->
-<!-- ![Gestão de usuários e perfis](docs/screenshots/usuarios.png) -->
-<!-- ![Tela de login](docs/screenshots/login.png) -->
+![Cadastro de produto com validação](docs/screenshots/cadastro-produto.png)
 
-*Prints em breve.*
+![Gestão de usuários e perfis](docs/screenshots/usuarios.png)
+
+![Tela de login](docs/screenshots/login.png)
 
 ## Recursos
 
@@ -78,13 +76,13 @@ O arquivo `.htaccess` da raiz direciona todas as requisições para `public/`. A
 
 A aplicação lê as configurações de variáveis de ambiente ou, na falta delas, do arquivo `.env` na raiz do projeto. O `.env` **não vai para o Git** (está no `.gitignore`); use o `.env.example` como modelo.
 
-| Variável | Padrão | Descrição |
-| --- | --- | --- |
-| `APP_ENV` | `producao` | Use `desenvolvimento` para ver os erros na página. Em produção, eles vão apenas para o log. |
-| `APP_TIMEZONE` | `America/Sao_Paulo` | Fuso usado para exibir datas (PHP e sessão MySQL). |
-| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` | Servidor MySQL. |
-| `DB_NAME` | `gerenciador_produtos` | Nome do banco. |
-| `DB_USER` / `DB_PASSWORD` | `root` / vazia | Credenciais. Prefira um usuário próprio (abaixo). |
+| Variável                  | Padrão                 | Descrição                                                                                   |
+| ------------------------- | ---------------------- | ------------------------------------------------------------------------------------------- |
+| `APP_ENV`                 | `producao`             | Use `desenvolvimento` para ver os erros na página. Em produção, eles vão apenas para o log. |
+| `APP_TIMEZONE`            | `America/Sao_Paulo`    | Fuso usado para exibir datas (PHP e sessão MySQL).                                          |
+| `DB_HOST` / `DB_PORT`     | `127.0.0.1` / `3306`   | Servidor MySQL.                                                                             |
+| `DB_NAME`                 | `gerenciador_produtos` | Nome do banco.                                                                              |
+| `DB_USER` / `DB_PASSWORD` | `root` / vazia         | Credenciais. Prefira um usuário próprio (abaixo).                                           |
 
 ### Usuário MySQL da aplicação (recomendado)
 
@@ -117,11 +115,11 @@ O script pede o e-mail e a nova senha (com confirmação). Se a conta existir, e
 
 ## Perfis e permissões
 
-| Perfil | Consultar, buscar e exportar CSV | Cadastrar e editar | Excluir produtos | Usuários e backup |
-| --- | --- | --- | --- | --- |
-| Consulta | Sim | Não | Não | Não |
-| Editor | Sim | Sim | Não | Não |
-| Administrador | Sim | Sim | Sim | Sim |
+| Perfil        | Consultar, buscar e exportar CSV | Cadastrar e editar | Excluir produtos | Usuários e backup |
+| ------------- | -------------------------------- | ------------------ | ---------------- | ----------------- |
+| Consulta      | Sim                              | Não                | Não              | Não               |
+| Editor        | Sim                              | Sim                | Não              | Não               |
+| Administrador | Sim                              | Sim                | Sim              | Sim               |
 
 - Não há conta ou senha padrão nem cadastro público (veja [Primeiro administrador](#primeiro-administrador-e-recuperação-de-acesso)).
 - As permissões são verificadas no servidor a cada requisição. Alterar perfil, redefinir senha ou desativar uma conta encerra as sessões abertas dela. O administrador não pode alterar a própria conta pela tela de usuários, e sempre resta ao menos um administrador ativo.
@@ -138,11 +136,11 @@ mysql -u root -p gerenciador_produtos < migrations/002_login_permissoes.sql
 mysql -u root -p gerenciador_produtos < migrations/003_preco_check_indices.sql
 ```
 
-| Migração | O que faz |
-| --- | --- |
-| `001` | Adiciona `quantidade` e `estoque_minimo` (iniciam em zero; edite os produtos para informar o estoque real). |
-| `002` | Cria a tabela `usuarios`. Depois, crie o primeiro administrador. |
-| `003` | Troca `DECIMAL UNSIGNED` (descontinuado no MySQL 8) por uma regra `CHECK (preco >= 0)` e adiciona índices para ordenação por data e preço. |
+| Migração | O que faz                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `001`    | Adiciona `quantidade` e `estoque_minimo` (iniciam em zero; edite os produtos para informar o estoque real).                                |
+| `002`    | Cria a tabela `usuarios`. Depois, crie o primeiro administrador.                                                                           |
+| `003`    | Troca `DECIMAL UNSIGNED` (descontinuado no MySQL 8) por uma regra `CHECK (preco >= 0)` e adiciona índices para ordenação por data e preço. |
 
 Faça um backup antes de migrar. Reimportar `database.sql` não altera tabelas existentes.
 
@@ -252,6 +250,5 @@ Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
 
 Feito por **Suiany Xavier**.
 
-- GitHub: [github.com/Suiany-Xavier](https://github.com/Suiany-Xavier)
-- LinkedIn: [linkedin.com/in/SEU-PERFIL](https://www.linkedin.com/in/SEU-PERFIL) <!-- troque pelo seu perfil -->
-
+[![GitHub](https://img.shields.io/badge/GitHub-Suiany--Xavier-181717?logo=github)](https://github.com/Suiany-Xavier)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Suiany%20Xavier-0077B5?logo=linkedin)](https://www.linkedin.com/in/suiany-xavier-b90668338/)
