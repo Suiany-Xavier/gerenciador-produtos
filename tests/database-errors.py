@@ -34,7 +34,7 @@ def main():
             server = subprocess.Popen([
                 "php", "-d", f"session.save_path={directory}",
                 "-d", f"error_log={log}", "-d", "display_errors=1",
-                "-S", f"127.0.0.1:{port}", "-t", str(ROOT),
+                "-S", f"127.0.0.1:{port}", "-t", str(ROOT / "public"),
             ], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
                 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
@@ -65,7 +65,7 @@ def main():
                 assert status == 503
                 assert 'Não foi possível acessar o serviço.' in html
                 assert all(text not in html for text in ["SQLSTATE", "PDOException", "Stack trace", "test-secret", str(ROOT)])
-                for route in ["index.php", "create.php", "edit.php?id=1", "delete.php", "usuarios.php", "senha.php"]:
+                for route in ["index.php", "produto-novo.php", "produto-editar.php?id=1", "produto-excluir.php", "usuarios.php", "senha.php"]:
                     status, html = request(route)
                     assert status == 200 and 'action="login.php"' in html, route
                 assert request("login.php", dict(csrf_token="invalid", email="admin@example.test", senha="Senha-de-teste-123"))[0] == 419

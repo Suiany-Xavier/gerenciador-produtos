@@ -1,5 +1,16 @@
 <?php
+
 declare(strict_types=1);
+
+/** Conexão única por requisição, criada só quando a primeira consulta precisa dela. */
+function db(): PDO
+{
+    static $pdo = null;
+    if (!$pdo instanceof PDO) {
+        $pdo = conectarBanco();
+    }
+    return $pdo;
+}
 
 function registrarFalhaBanco(PDOException $erro, string $operacao): void
 {
@@ -17,16 +28,5 @@ function registrarFalhaBanco(PDOException $erro, string $operacao): void
 
 function exibirFalhaBanco(string $mensagem): never
 {
-    http_response_code(503);
-    $tituloPagina = 'Serviço indisponível';
-    require __DIR__ . '/header.php';
-    ?>
-    <section class="page-heading">
-        <div><h1>Não foi possível concluir a operação.</h1><p class="page-subtitle">O serviço está temporariamente indisponível.</p></div>
-    </section>
-    <div class="alert alert-error" role="alert"><?= e($mensagem) ?></div>
-    <a class="button button-secondary" href="index.php">Voltar à lista</a>
-    <?php
-    require __DIR__ . '/footer.php';
-    exit;
+    exibirPaginaErro(503, 'Serviço indisponível', $mensagem);
 }

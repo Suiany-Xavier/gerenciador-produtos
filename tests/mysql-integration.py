@@ -80,12 +80,12 @@ class MySQLIntegration(unittest.TestCase):
         with (cls.temp / "http.log").open("wb") as output:
             cls.php = subprocess.Popen(["php", "-d", f"session.save_path={cls.temp}",
                 "-d", f"error_log={cls.temp / 'php.log'}", "-d", "display_errors=1",
-                "-S", f"127.0.0.1:{cls.php_port}", "-t", str(ROOT)], env=env,
+                "-S", f"127.0.0.1:{cls.php_port}", "-t", str(ROOT / "public")], env=env,
                 stdout=output, stderr=output)
         deadline = time.monotonic() + 10
         while True:
             try:
-                with urllib.request.urlopen(cls.url + "create.php", timeout=2) as response:
+                with urllib.request.urlopen(cls.url + "produto-novo.php", timeout=2) as response:
                     if response.status == 200:
                         break
             except urllib.error.URLError:
@@ -177,7 +177,7 @@ class MySQLIntegration(unittest.TestCase):
             return response.status, page, response.headers
 
     def create(self, **changes):
-        status, page, _ = self.request("create.php", dict(self.data, **changes))
+        status, page, _ = self.request("produto-novo.php", dict(self.data, **changes))
         self.assertEqual(status, 200)
         self.assertIn("Produto cadastrado com sucesso.", page)
         return int(self.sql("SELECT MAX(id) FROM produtos;"))
@@ -188,7 +188,7 @@ class MySQLIntegration(unittest.TestCase):
             f"FROM produtos WHERE id={int(product_id)};"))
 
     def listing_ids(self, page):
-        return [int(value) for value in re.findall(r'href="edit.php\?id=(\d+)"', page)]
+        return [int(value) for value in re.findall(r'href="produto-editar.php\?id=(\d+)"', page)]
 
     def test_new_installation(self):
         status, page, _ = self.request("index.php")
@@ -207,14 +207,22 @@ class MySQLIntegration(unittest.TestCase):
         self.assertEqual(self.sql("SELECT criado_em, atualizado_em FROM produtos WHERE id=7;"),
                          "2026-01-01 12:00:00\t2026-01-02 12:00:00")
         self.assertGreater(self.create(), 7)
+        self.sql((ROOT / "migrations/003_preco_check_indices.sql").read_text())
+        self.assertEqual(self.product(7)['preco'], "12.50")
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM information_schema.statistics WHERE "
+            "table_schema='gerenciador_produtos' AND table_name='produtos' "
+            "AND index_name IN ('idx_produtos_criado_em','idx_produtos_preco');"), "2")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.sql("INSERT INTO produtos (nome, descricao, preco) VALUES ('Negativo', '', -1);")
+        self.assertIn("Seus produtos", self.request("index.php")[1])
 
     def test_create_and_edit_brazilian_price(self):
         product_id = self.create(preco="1.234,56")
         self.assertEqual(self.product(product_id)['preco'], "1234.56")
-        status, page, _ = self.request(f"edit.php?id={product_id}")
+        status, page, _ = self.request(f"produto-editar.php?id={product_id}")
         self.assertEqual(status, 200)
         self.assertIn('value="1234,56"', page)
-        status, page, _ = self.request(f"edit.php?id={product_id}",
+        status, page, _ = self.request(f"produto-editar.php?id={product_id}",
             dict(self.data, nome="Atualizado", descricao="Descrição nova", preco="0,01", quantidade="3", estoque_minimo="1"))
         self.assertEqual(status, 200)
         self.assertIn("Alterações salvas com sucesso.", page)
@@ -225,7 +233,7 @@ class MySQLIntegration(unittest.TestCase):
         product_id = self.create()
         before = self.product(product_id)
         invalid = dict(self.data, nome="", preco="12,345", quantidade="-1", estoque_minimo="1.5")
-        for route in ("create.php", f"edit.php?id={product_id}"):
+        for route in ("produto-novo.php", f"produto-editar.php?id={product_id}"):
             with self.subTest(route=route):
                 status, page, _ = self.request(route, invalid)
                 self.assertEqual(status, 200)
@@ -236,7 +244,7 @@ class MySQLIntegration(unittest.TestCase):
                 self.assertEqual(self.sql("SELECT COUNT(*) FROM produtos;"), "1")
         malformed = dict(self.data, **{"descricao[]": "array"})
         del malformed['descricao']
-        _, page, _ = self.request("create.php", malformed)
+        _, page, _ = self.request("produto-novo.php", malformed)
         self.assertIn('id="descricao-erro"', page)
         self.assertEqual(self.sql("SELECT COUNT(*) FROM produtos;"), "1")
 
@@ -245,14 +253,14 @@ class MySQLIntegration(unittest.TestCase):
         for quantity, total, expected in [("4", "50,00", "Em estoque"),
                 ("2", "25,00", "Repor estoque"), ("0", "0,00", "Repor estoque")]:
             with self.subTest(quantity=quantity):
-                status, page, _ = self.request(f"edit.php?id={product_id}", dict(self.data, quantidade=quantity))
+                status, page, _ = self.request(f"produto-editar.php?id={product_id}", dict(self.data, quantidade=quantity))
                 self.assertEqual(status, 200)
                 self.assertIn(f"R$ {total}", page)
                 self.assertIn(expected, page)
                 self.assertEqual("Reposição necessária:" in page, quantity != "4")
         self.create(nome="Outro", preco="1,25", quantidade="2", estoque_minimo="0")
         self.assertIn("R$ 2,50", self.request("index.php")[1])
-        self.request(f"edit.php?id={product_id}", dict(self.data,
+        self.request(f"produto-editar.php?id={product_id}", dict(self.data,
             preco="99.999.999,99", quantidade="4294967295", estoque_minimo="4294967295"))
         self.assertEqual(self.product(product_id)['quantidade'], 4294967295)
         self.assertIn("R$ 429.496.729.457.050.329,55", self.request("index.php")[1])
@@ -309,7 +317,7 @@ class MySQLIntegration(unittest.TestCase):
         product_id = self.create()
         before = self.product(product_id)
         for token in (None, "invalid"):
-            for route in ("create.php", f"edit.php?id={product_id}", "delete.php"):
+            for route in ("produto-novo.php", f"produto-editar.php?id={product_id}", "produto-excluir.php"):
                 data = dict(self.data, nome="Modificado", id=str(product_id))
                 if token is None:
                     del data['csrf_token']
@@ -322,26 +330,26 @@ class MySQLIntegration(unittest.TestCase):
 
     def test_delete_and_missing_products(self):
         product_id = self.create()
-        status, _, headers = self.request("delete.php")
+        status, _, headers = self.request("produto-excluir.php")
         self.assertEqual(status, 405)
         self.assertEqual(headers['Allow'], "POST")
         self.assertEqual(self.sql("SELECT COUNT(*) FROM produtos;"), "1")
-        status, page, _ = self.request("delete.php", dict(csrf_token=self.token, id=str(product_id)))
+        status, page, _ = self.request("produto-excluir.php", dict(csrf_token=self.token, id=str(product_id)))
         self.assertEqual(status, 200)
         self.assertIn("Produto excluído com sucesso.", page)
         self.assertEqual(self.sql("SELECT COUNT(*) FROM produtos;"), "0")
-        _, page, _ = self.request("delete.php", dict(csrf_token=self.token, id=str(product_id)))
+        _, page, _ = self.request("produto-excluir.php", dict(csrf_token=self.token, id=str(product_id)))
         self.assertIn("Produto não encontrado.", page)
-        _, page, _ = self.request("delete.php", dict(csrf_token=self.token, id="-1"))
+        _, page, _ = self.request("produto-excluir.php", dict(csrf_token=self.token, id="-1"))
         self.assertIn("Não foi possível identificar o produto.", page)
-        for route in (f"edit.php?id={product_id}", "edit.php?id=abc"):
+        for route in (f"produto-editar.php?id={product_id}", "produto-editar.php?id=abc"):
             self.assertIn("Produto não encontrado.", self.request(route)[1])
 
     def test_sql_failures(self):
         self.sql("DROP TABLE produtos;")
-        for route, body in [("index.php", None), ("create.php", self.data),
-                ("edit.php?id=1", None), ("edit.php?id=1", self.data),
-                ("delete.php", dict(csrf_token=self.token, id="1"))]:
+        for route, body in [("index.php", None), ("produto-novo.php", self.data),
+                ("produto-editar.php?id=1", None), ("produto-editar.php?id=1", self.data),
+                ("produto-excluir.php", dict(csrf_token=self.token, id="1"))]:
             with self.subTest(route=route, method="POST" if body else "GET"):
                 status, page, _ = self.request(route, body)
                 self.assertEqual(status, 503)
@@ -357,7 +365,7 @@ class MySQLIntegration(unittest.TestCase):
 
     def test_anonymous_access_and_logout(self):
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-        for route in ('index.php', 'create.php', 'edit.php?id=1', 'delete.php', 'usuarios.php', 'senha.php', 'exportar.php', 'backup.php'):
+        for route in ('index.php', 'produto-novo.php', 'produto-editar.php?id=1', 'produto-excluir.php', 'usuarios.php', 'senha.php', 'exportar.php', 'backup.php'):
             for body in (None, dict(self.data, perfil='admin')):
                 status, page, _ = self.request(route, body)
                 self.assertEqual(status, 200)
@@ -379,23 +387,23 @@ class MySQLIntegration(unittest.TestCase):
                 self.login_as(profile + '@example.test', 'Outra-senha-segura')
                 page = self.request('index.php')[1]
                 self.assertNotIn('href="usuarios.php"', page)
-                self.assertNotIn('action="delete.php"', page)
-                for route in ('usuarios.php', 'delete.php', 'backup.php'):
+                self.assertNotIn('action="produto-excluir.php"', page)
+                for route in ('usuarios.php', 'produto-excluir.php', 'backup.php'):
                     self.assertEqual(self.request(route, dict(self.data, id='1', perfil='admin'))[0], 403)
                 self.assertEqual(self.request('backup.php')[0], 403)
                 self.assertEqual(self.request('exportar.php')[0], 200)
                 if profile == 'consulta':
-                    self.assertNotIn('href="create.php"', page)
-                    for route in ('create.php', 'edit.php?id=1'):
+                    self.assertNotIn('href="produto-novo.php"', page)
+                    for route in ('produto-novo.php', 'produto-editar.php?id=1'):
                         self.assertEqual(self.request(route)[0], 403)
                         self.assertEqual(self.request(route, dict(self.data, perfil='admin'))[0], 403)
                     self.assertEqual(self.sql('SELECT COUNT(*) FROM produtos;'), '0')
                 else:
                     product_id = self.create()
-                    status, page, _ = self.request(f'edit.php?id={product_id}', dict(self.data, nome='Editado'))
+                    status, page, _ = self.request(f'produto-editar.php?id={product_id}', dict(self.data, nome='Editado'))
                     self.assertEqual(status, 200)
                     self.assertEqual(self.product(product_id)['nome'], 'Editado')
-                    self.assertNotIn('action="delete.php"', page)
+                    self.assertNotIn('action="produto-excluir.php"', page)
 
     def test_user_management_and_session_revocation(self):
         user_id = self.add_user('editor')
@@ -409,7 +417,7 @@ class MySQLIntegration(unittest.TestCase):
         self.opener = old_session
         self.assertIn('action="login.php"', self.request('index.php')[1])
         self.login_as('outro@example.test', 'Outra-senha-segura')
-        self.assertEqual(self.request('create.php')[0], 403)
+        self.assertEqual(self.request('produto-novo.php')[0], 403)
         old_session = self.opener
         self.opener, self.token = admin_session, admin_token
         self.request('usuarios.php', dict(csrf_token=self.token, acao='atualizar', id=user_id, perfil='consulta', ativo='0', senha='Senha-redefinida-123'))
@@ -420,7 +428,7 @@ class MySQLIntegration(unittest.TestCase):
         self.opener, self.token = admin_session, admin_token
         self.request('usuarios.php', dict(csrf_token=self.token, acao='atualizar', id=user_id, perfil='consulta', ativo='1', senha=''))
         self.login_as('outro@example.test', 'Senha-redefinida-123')
-        self.assertEqual(self.request('create.php')[0], 403)
+        self.assertEqual(self.request('produto-novo.php')[0], 403)
 
     def test_admin_creation_and_self_protection(self):
         hashed = self.sql("SELECT senha_hash FROM usuarios WHERE email='admin@example.test';")
@@ -428,7 +436,6 @@ class MySQLIntegration(unittest.TestCase):
         result = subprocess.run(['php', str(ROOT / 'scripts/criar-admin.php'), 'Outro', 'segundo@example.test'], env=dict(self.env, ESTOQUE_ADMIN_PASSWORD=self.admin_password), capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.sql('SELECT COUNT(*) FROM usuarios;'), '1')
-        self.assertEqual(self.request('scripts/criar-admin.php')[0], 404)
         _, page, _ = self.request('usuarios.php', dict(csrf_token=self.token, acao='atualizar', id='1', perfil='consulta', ativo='0', senha=''))
         self.assertIn('Sua própria conta não pode ser alterada', page)
         self.assertEqual(self.sql("SELECT COUNT(*) FROM usuarios WHERE perfil='admin' AND ativo=1;"), '1')
@@ -488,11 +495,11 @@ class MySQLIntegration(unittest.TestCase):
 
     def test_session_validation_failure(self):
         self.sql('DROP TABLE usuarios;')
-        for route, body in [('index.php', None), ('create.php', self.data), ('usuarios.php', None)]:
+        for route, body in [('index.php', None), ('produto-novo.php', self.data), ('usuarios.php', None)]:
             status, page, _ = self.request(route, body)
             self.assertEqual(status, 503)
             self.assertIn('Não foi possível verificar seu acesso.', page)
-            self.assertNotIn('action="create.php"', page)
+            self.assertNotIn('action="produto-novo.php"', page)
         self.assertEqual(self.sql('SELECT COUNT(*) FROM produtos;'), '0')
 
     def test_csv_download_all_rows_and_filters(self):
@@ -584,6 +591,88 @@ class MySQLIntegration(unittest.TestCase):
             self.assertIn('Não foi possível gerar', page)
             self.assertNotIn('Content-Disposition', headers)
             self.assertNotIn('CREATE TABLE', page)
+
+    def test_private_files_are_not_served(self):
+        # Só public/ é servida: configuração, código, testes e scripts não podem vazar nem executar.
+        for path in ('scripts/criar-admin.php', 'config/database.php', 'src/bootstrap.php', 'templates/erro.php',
+                     'tests/regression.php', 'database.sql', 'README.md', '.env.example', '../config/database.php'):
+            with self.subTest(path=path):
+                _, page, _ = self.request(path)
+                for secret in ('<?php', 'conectarBanco', 'CREATE TABLE', 'verificações passaram', 'DB_PASSWORD'):
+                    self.assertNotIn(secret, page)
+        self.assertEqual(self.sql('SELECT COUNT(*) FROM usuarios;'), '1')
+
+    def test_security_headers_and_no_inline_scripts(self):
+        self.create()
+        for route in ('index.php', 'login.php'):
+            _, page, headers = self.request(route)
+            self.assertEqual(headers['X-Frame-Options'], 'DENY')
+            self.assertEqual(headers['X-Content-Type-Options'], 'nosniff')
+            self.assertIn("frame-ancestors 'none'", headers['Content-Security-Policy'])
+            self.assertIn("script-src 'self'", headers['Content-Security-Policy'])
+            self.assertNotRegex(page, r'\son[a-z]+=|<script>')
+        self.assertIn('data-confirmar=', self.request('index.php')[1])
+        status, script, _ = self.request('assets/app.js')
+        self.assertEqual(status, 200)
+        self.assertIn('data-fechar-aviso', script)
+
+    def test_search_treats_like_wildcards_as_text(self):
+        expected = {name: self.create(nome=name, descricao='') for name in ('Desconto 50%', 'Desconto 500', 'a_b', 'axb')}
+        for term, names in (('50%', ['Desconto 50%']), ('a_b', ['a_b']), ('50', ['Desconto 500', 'Desconto 50%'])):
+            with self.subTest(term=term):
+                page = self.request('index.php?' + urllib.parse.urlencode(dict(q=term)))[1]
+                self.assertEqual(self.listing_ids(page), [expected[name] for name in names])
+        _, document, _ = self.request('exportar.php?q=' + urllib.parse.quote('50%'))
+        rows = list(csv.DictReader(io.StringIO(document.lstrip('﻿')), delimiter=';'))
+        self.assertEqual([row['Nome'] for row in rows], ['Desconto 50%'])
+
+    def test_filters_and_numbered_pagination(self):
+        self.seed_catalog()  # id 1..25, preço = 101 - id
+        self.sql('UPDATE produtos SET quantidade = 1 WHERE id <= 5;')
+        for query, expected in [
+                (dict(repor='1'), [5, 4, 3, 2, 1]),
+                (dict(preco_min='80', preco_max='90,00'), list(range(21, 10, -1))),
+                (dict(preco_min='90', preco_max='80'), list(range(21, 10, -1))),
+                (dict(repor='1', preco_max='97'), [5, 4]),
+                (dict(repor='1', q='Item0', ordenacao='antigos'), [1, 2, 3, 4, 5])]:
+            with self.subTest(query=query):
+                status, page, _ = self.request('index.php?' + urllib.parse.urlencode(query))
+                self.assertEqual(status, 200)
+                self.assertEqual(self.listing_ids(page), expected)
+        page = self.request('index.php?preco_min=abc')[1]
+        self.assertIn('é inválido e foi ignorado', page)
+        self.assertEqual(len(self.listing_ids(page)), 20)
+
+        _, page, _ = self.request('index.php?por_pagina=10&repor=0')
+        self.assertEqual(self.listing_ids(page), list(range(25, 15, -1)))
+        self.assertRegex(page, r'aria-current="page"[^>]*>1<')
+        link = html.unescape(re.search(r'href="([^"]+)"\s+aria-label="Página 3"', page).group(1))
+        self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(link).query), dict(pagina=['3'], por_pagina=['10']))
+        _, page, _ = self.request(link)
+        self.assertEqual(self.listing_ids(page), [5, 4, 3, 2, 1])
+        self.assertIn('21–25', page)
+
+        _, page, _ = self.request('index.php?' + urllib.parse.urlencode(dict(repor='1', ordenacao='antigos')))
+        export = html.unescape(re.search(r'href="(exportar\.php[^"]*)"', page).group(1))
+        _, document, _ = self.request(export)
+        rows = list(csv.DictReader(io.StringIO(document.lstrip('﻿')), delimiter=';'))
+        self.assertEqual([int(row['ID']) for row in rows], [1, 2, 3, 4, 5])
+
+    def test_saving_unchanged_product_reports_success(self):
+        product_id = self.create()
+        for attempt in range(2):
+            _, page, _ = self.request(f'produto-editar.php?id={product_id}', self.data)
+            self.assertIn('Alterações salvas com sucesso.', page)
+
+    def test_wrong_current_password_limit_ends_session(self):
+        for attempt in range(4):
+            page = self.request('senha.php', dict(csrf_token=self.token, senha_atual='errada', senha='Nova-senha-segura-123'))[1]
+            self.assertIn('A senha atual está incorreta.', page)
+        status, page, _ = self.request('senha.php', dict(csrf_token=self.token, senha_atual='errada', senha='Nova-senha-segura-123'))
+        self.assertEqual(status, 200)
+        self.assertIn('Por segurança, entre novamente.', page)
+        self.assertIn('action="login.php"', self.request('index.php')[1])
+        self.login_as('admin@example.test', self.admin_password)
 
 
 if __name__ == "__main__":

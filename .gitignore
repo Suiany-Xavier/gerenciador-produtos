@@ -1,0 +1,17 @@
+# Configuração local com senhas (use .env.example como modelo)
+.env
+
+# Dependências do Composer, se forem adicionadas
+/vendor/
+
+# Logs e arquivos baixados pela aplicação
+*.log
+backup-estoque-*.sql
+produtos-*.csv
+
+# Editores e sistema operacional
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

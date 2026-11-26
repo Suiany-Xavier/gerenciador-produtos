@@ -1,11 +1,19 @@
 <?php
+
 declare(strict_types=1);
+
+/**
+ * Cria o primeiro administrador. Uso:
+ *   php scripts/criar-admin.php "Nome" "email@example.com"
+ * A senha é pedida no terminal (ou lida de ESTOQUE_ADMIN_PASSWORD).
+ */
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit;
 }
 require_once __DIR__ . '/../config/database.php';
-require_once __DIR__ . '/../includes/autenticacao.php';
+require_once __DIR__ . '/../src/autenticacao.php';
+require_once __DIR__ . '/../src/usuarios.php';
 if ($argc !== 3) {
     fwrite(STDERR, "Uso: php scripts/criar-admin.php \"Nome\" \"email@example.com\"\n");
     exit(1);
@@ -42,13 +50,16 @@ try {
             fwrite(STDERR, "Já existe um administrador. Use a tela de usuários para criar outros acessos.\n");
             exit(1);
         }
-        $stmt = $pdo->prepare("INSERT INTO usuarios (nome, email, senha_hash, perfil) VALUES (:nome, :email, :senha, 'admin')");
+        $stmt = $pdo->prepare(
+            "INSERT INTO usuarios (nome, email, senha_hash, perfil) VALUES (:nome, :email, :senha, 'admin')"
+        );
         $stmt->execute(['nome' => $dados['nome'], 'email' => $dados['email'], 'senha' => hashSenha($senha)]);
     } finally {
         $pdo->query("SELECT RELEASE_LOCK('estoque_primeiro_admin')");
     }
     fwrite(STDOUT, "Administrador criado. Acesse login.php para entrar.\n");
 } catch (Throwable $erro) {
-    fwrite(STDERR, "Não foi possível criar o administrador. Verifique o banco, a migração e se o e-mail já está cadastrado.\n");
+    fwrite(STDERR, "Não foi possível criar o administrador. "
+        . "Verifique o banco, a migração e se o e-mail já está cadastrado.\n");
     exit(1);
 }

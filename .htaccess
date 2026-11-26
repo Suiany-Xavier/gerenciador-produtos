@@ -1,0 +1,12 @@
+# Para XAMPP/Apache quando a pasta do projeto inteira está em htdocs.
+# Toda requisição é atendida a partir de public/; config/, src/, tests/, .env etc.
+# ficam inacessíveis. O ideal em produção é apontar o DocumentRoot direto para public/.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(?!public/)(.*)$ public/$1 [L]
+</IfModule>
+
+# Sem mod_rewrite, bloqueia tudo em vez de expor arquivos privados.
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

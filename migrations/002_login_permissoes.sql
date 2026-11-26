@@ -1,4 +1,5 @@
-USE gerenciador_produtos;
+-- Execute uma única vez, já com o banco selecionado:
+--   mysql -u root -p gerenciador_produtos < migrations/002_login_permissoes.sql
 
 CREATE TABLE IF NOT EXISTS usuarios (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,

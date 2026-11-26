@@ -1,181 +1,193 @@
 # Sistema de Gerenciamento de Produtos
 
-Aplicação web simples feita com PHP, MySQL, HTML e CSS para cadastrar, consultar, editar, pesquisar e excluir produtos.
+Aplicação web em PHP e MySQL para cadastrar, consultar, editar, pesquisar e excluir produtos de um estoque, com login, perfis de acesso, exportação CSV e backup.
 
 ## Recursos
 
-- Cadastro de produto com nome, descrição, preço unitário, quantidade disponível e estoque mínimo.
-- Avisos de reposição para quantidade igual ou inferior ao mínimo, inclusive estoque zerado.
-- Valor do estoque calculado pela soma de preço unitário × quantidade de cada produto.
-- Listagem com busca por nome ou descrição e paginação de 20 produtos por página.
-- Botão de busca e ordenação por nome (A a Z ou Z a A), preço unitário (menor ou maior) e data de cadastro (recentes ou antigos). Busca e ordenação são mantidas entre páginas; ao enviar o formulário, a listagem volta à primeira página.
-- Edição dos dados já cadastrados.
-- Exclusão com confirmação.
-- Validação dos campos, consultas preparadas com PDO, proteção CSRF e escape da saída HTML.
-- Mensagens de validação junto aos campos, destaque visual, foco no primeiro erro e resumo com links. Os dados preenchidos são preservados; os preços aceitam vírgula decimal e formato brasileiro com milhares.
+- **CRUD de produtos:** nome, descrição, preço unitário, quantidade disponível e estoque mínimo.
+- **Estoque:** aviso de reposição quando a quantidade é igual ou inferior ao mínimo; valor total do estoque (preço × quantidade).
+- **Listagem:** busca por nome ou descrição, filtro "só para repor", faixa de preço, ordenação (nome, preço ou data), paginação numerada e escolha de 10, 20 ou 50 itens por página. Busca e filtros são mantidos entre páginas e na exportação.
+- **Validação:** mensagens junto aos campos, dados preservados após erro, preços no formato brasileiro (`12,50` ou `1.234,56`).
+- **Usuários e permissões:** login com senha em hash bcrypt, perfis Consulta, Editor e Administrador, bloqueio após 5 senhas erradas, sessões com expiração.
+- **Exportação CSV** dos resultados filtrados e **backup SQL** completo (somente administrador).
+- **Segurança:** consultas preparadas (PDO), escape de HTML, proteção CSRF, cabeçalhos de segurança (CSP, anti-clickjacking) e apenas a pasta `public/` exposta na web.
 - Layout responsivo para computador e celular.
-- Login com senhas armazenadas como hash, encerramento de sessão e troca da própria senha.
-- Perfis de consulta, editor e administrador, com proteção das rotas no servidor e gestão de usuários pelo administrador.
-- Exportação CSV de todos os resultados da busca.
-- Backup SQL de produtos e usuários, exclusivo de administradores.
 
 ## Requisitos
 
 - PHP 8.1 ou superior com as extensões `pdo_mysql` e `mbstring`.
-- MySQL 8 ou MariaDB compatível.
+- MySQL 8 (ou MariaDB compatível).
+- Apache (XAMPP/WAMP) ou o servidor embutido do PHP para desenvolvimento.
 
-## Como configurar
-
-1. Inicie o MySQL pelo XAMPP, WAMP ou pelo serviço instalado no computador.
-2. Importe o arquivo `database.sql` pelo phpMyAdmin ou pelo terminal. Ele cria o banco `gerenciador_produtos` e as tabelas `produtos` e `usuarios`.
-3. Se necessário, ajuste host, porta, banco, usuário e senha em `config/database.php` usando as variáveis de ambiente `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` e `DB_PASSWORD`. Por padrão, a aplicação usa `127.0.0.1`, porta `3306`, usuário `root` e senha vazia, uma configuração comum no XAMPP local.
-4. Coloque a pasta `gerenciador-produtos` dentro de `htdocs` (XAMPP) e abra `http://localhost/gerenciador-produtos/`.
-
-Também é possível usar o servidor embutido do PHP, executando dentro desta pasta:
+## Instalação rápida
 
 ```bash
-php -S localhost:8000
-```
+# 1. Crie o banco e as tabelas
+mysql -u root -p < database.sql
 
-Depois, acesse `http://localhost:8000`.
+# 2. Configure a conexão
+cp .env.example .env        # depois edite DB_USER e DB_PASSWORD
 
-## Primeiro acesso e permissões
-
-Depois de configurar o banco, crie o primeiro administrador pelo terminal, usando a mesma configuração `DB_*` da aplicação:
-
-```bash
+# 3. Crie o primeiro administrador (a senha é pedida no terminal)
 php scripts/criar-admin.php "Seu Nome" "seu-email@example.com"
+
+# 4. Rode a aplicação
+php -S localhost:8000 -t public
 ```
 
-O comando solicita uma senha com pelo menos 12 caracteres e até 72 bytes; ela fica oculta em terminais Unix compatíveis. A senha não é passada como argumento. Para execução automatizada, o script também aceita a variável `ESTOQUE_ADMIN_PASSWORD`. Não há conta ou senha padrão nem cadastro público. O comando se recusa a criar outro administrador quando já existe um.
+Acesse `http://localhost:8000` e entre com o e-mail e a senha do administrador.
 
-Abra `login.php` e entre com o e-mail e a senha escolhidos. Na tela **Usuários**, o administrador pode criar contas, alterar perfis, ativar/desativar acessos e redefinir a senha de outras pessoas. Cada pessoa pode usar **Alterar senha** para trocar sua própria senha, informando a senha atual.
+### Usando XAMPP / WAMP
 
-| Perfil | Consultar e buscar | Cadastrar e editar | Excluir produtos | Gerenciar usuários |
+1. Inicie o Apache e o MySQL no painel do XAMPP.
+2. Importe `database.sql` pelo phpMyAdmin (aba **Importar**).
+3. Copie a pasta do projeto para `htdocs` e crie o `.env` a partir do `.env.example`.
+4. Crie o administrador pelo terminal (passo 3 acima).
+5. Acesse `http://localhost/gerenciador-produtos/`.
+
+O arquivo `.htaccess` da raiz direciona todas as requisições para `public/`. Assim, `config/`, `src/`, `tests/`, `.env` e os demais arquivos privados ficam inacessíveis pelo navegador (exige `mod_rewrite`, ativo por padrão no XAMPP; sem ele, o acesso é bloqueado). Em um servidor de produção, prefira apontar o `DocumentRoot` (ou VirtualHost) diretamente para a pasta `public/`.
+
+## Configuração (`.env`)
+
+A aplicação lê as configurações de variáveis de ambiente ou, na falta delas, do arquivo `.env` na raiz do projeto. O `.env` **não vai para o Git** (está no `.gitignore`); use o `.env.example` como modelo.
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `APP_ENV` | `producao` | Use `desenvolvimento` para ver os erros na página. Em produção, eles vão apenas para o log. |
+| `APP_TIMEZONE` | `America/Sao_Paulo` | Fuso usado para exibir datas (PHP e sessão MySQL). |
+| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` | Servidor MySQL. |
+| `DB_NAME` | `gerenciador_produtos` | Nome do banco. |
+| `DB_USER` / `DB_PASSWORD` | `root` / vazia | Credenciais. Prefira um usuário próprio (abaixo). |
+
+### Usuário MySQL da aplicação (recomendado)
+
+Não use `root` fora do computador de desenvolvimento. Crie um usuário com apenas as permissões de que a aplicação precisa:
+
+```sql
+CREATE USER 'estoque_app'@'localhost' IDENTIFIED BY 'troque-por-uma-senha-forte';
+GRANT SELECT, INSERT, UPDATE, DELETE ON gerenciador_produtos.* TO 'estoque_app'@'localhost';
+```
+
+Coloque esse usuário e a senha em `DB_USER` e `DB_PASSWORD`. Migrações e restaurações de backup continuam sendo feitas com um usuário administrativo.
+
+## Perfis e permissões
+
+| Perfil | Consultar, buscar e exportar CSV | Cadastrar e editar | Excluir produtos | Usuários e backup |
 | --- | --- | --- | --- | --- |
 | Consulta | Sim | Não | Não | Não |
 | Editor | Sim | Sim | Não | Não |
 | Administrador | Sim | Sim | Sim | Sim |
 
-Todos os perfis podem exportar os produtos em CSV. O download do backup SQL é exclusivo do administrador.
-
-As permissões são verificadas no servidor em cada requisição. Alterações de perfil, redefinição de senha e desativação invalidam as sessões anteriores da conta. A troca da própria senha mantém a sessão atual e encerra as demais. O administrador não pode desativar nem alterar o perfil da própria conta pela gestão de usuários, e a aplicação mantém pelo menos um administrador ativo.
-
-As sessões expiram após 30 minutos sem atividade ou 8 horas de uso. Após cinco senhas incorretas, a conta fica bloqueada por 15 minutos; um administrador também pode salvar o acesso de outra conta para desbloqueá-la. Cookies usam `HttpOnly` e `SameSite=Lax`, e recebem `Secure` quando o servidor identifica HTTPS. Para publicar o sistema, configure HTTPS no servidor; se houver proxy reverso, configure o servidor para reconhecer a conexão HTTPS confiável.
+- Não há conta ou senha padrão nem cadastro público. O script `criar-admin.php` se recusa a criar um segundo administrador; os demais acessos são criados na tela **Usuários**. Para execução automatizada, o script aceita a senha na variável `ESTOQUE_ADMIN_PASSWORD`.
+- As permissões são verificadas no servidor a cada requisição. Alterar perfil, redefinir senha ou desativar uma conta encerra as sessões abertas dela. O administrador não pode alterar a própria conta pela tela de usuários, e sempre resta ao menos um administrador ativo.
+- Sessões expiram após 30 minutos sem atividade ou 8 horas de uso. Após 5 senhas incorretas no login, a conta fica bloqueada por 15 minutos (um administrador pode desbloqueá-la salvando o acesso). Na troca de senha, 5 erros da senha atual encerram a sessão.
+- Cookies usam `HttpOnly` e `SameSite=Lax`, e recebem `Secure` sob HTTPS. Ao publicar, configure HTTPS no servidor.
 
 ## Atualização de um banco existente
 
-Se você já importou a versão anterior de `database.sql`, execute **uma única vez** o arquivo `migrations/001_controle_quantidade.sql` pelo phpMyAdmin ou terminal. Para um banco com nome personalizado, ajuste o comando `USE` nesse arquivo. Reimportar `database.sql` não atualiza uma tabela existente.
+Novas instalações já recebem tudo pelo `database.sql`. Para atualizar um banco criado com uma versão anterior, execute **uma única vez**, em ordem, as migrações que ainda não foram aplicadas, já com o banco selecionado (troque o nome se o seu banco for outro):
 
-A atualização mantém os produtos e acrescenta `quantidade` e `estoque_minimo`, ambos inicialmente em zero. Edite os produtos para informar o estoque real e o mínimo desejado; até esse ajuste, os itens zerados serão sinalizados para reposição e terão valor de estoque zero. Novas instalações já recebem os campos pelo `database.sql` atualizado.
+```bash
+mysql -u root -p gerenciador_produtos < migrations/001_controle_quantidade.sql
+mysql -u root -p gerenciador_produtos < migrations/002_login_permissoes.sql
+mysql -u root -p gerenciador_produtos < migrations/003_preco_check_indices.sql
+```
 
-Os dois campos aceitam inteiros de 0 a 4.294.967.295. A quantidade representa o saldo atual e pode ser ajustada pela edição do produto. Se o saldo for igual ao mínimo, o aviso de reposição já aparece.
+| Migração | O que faz |
+| --- | --- |
+| `001` | Adiciona `quantidade` e `estoque_minimo` (iniciam em zero; edite os produtos para informar o estoque real). |
+| `002` | Cria a tabela `usuarios`. Depois, crie o primeiro administrador. |
+| `003` | Troca `DECIMAL UNSIGNED` (descontinuado no MySQL 8) por uma regra `CHECK (preco >= 0)` e adiciona índices para ordenação por data e preço. |
 
-Para ativar login em um banco já existente, importe `migrations/002_login_permissoes.sql` e execute o comando de criação do primeiro administrador descrito acima. Ajuste o `USE` da migração se o banco tiver outro nome. Essa migração cria apenas a tabela de usuários e mantém os produtos. Uma instalação nova com o `database.sql` atualizado já contém as duas tabelas.
+Faça um backup antes de migrar. Reimportar `database.sql` não altera tabelas existentes.
 
 ## Exportação CSV e backup
 
-Na lista de produtos, clique em **Exportar CSV**. O arquivo inclui todos os resultados da busca atual, na ordenação escolhida, sem o limite de 20 itens da página. Para exportar o catálogo completo, limpe a busca antes de baixar.
+**CSV:** na lista de produtos, clique em **Exportar CSV**. O arquivo traz todos os resultados da busca e dos filtros atuais, na ordenação escolhida, sem limite de página. Usa UTF-8 com BOM, separador `;` e vírgula decimal, para abrir direto em planilhas no formato brasileiro. Textos que poderiam ser interpretados como fórmulas recebem um apóstrofo de proteção.
 
-O CSV usa UTF-8 com BOM, separador `;` e vírgula decimal, para facilitar a abertura em planilhas no formato brasileiro. Inclui identificação, nome, descrição, preço unitário, quantidade, mínimo e datas dos produtos. Textos que possam ser interpretados como fórmulas recebem um apóstrofo de proteção; use o backup SQL quando precisar de uma cópia exata para restauração.
+**Backup SQL (administrador):** clique em **Backup** → **Baixar backup SQL**. O arquivo contém estrutura, índices, contadores e dados das tabelas `produtos` e `usuarios`, incluindo hashes de senha. Não inclui usuários do MySQL, configuração nem arquivos do projeto.
 
-Como administrador, clique em **Backup** e depois em **Baixar backup SQL**. O arquivo contém estrutura, índices, contadores de identificação e dados das tabelas `produtos` e `usuarios`, incluindo hashes de senha e permissões. Ele não inclui usuários do servidor MySQL, configuração PHP nem arquivos do projeto. Guarde também uma cópia do código e da configuração necessária para acessar seu servidor.
+Os arquivos são gerados em uma pasta temporária do sistema e só são enviados depois de completos; nada fica salvo em pasta pública. As leituras usam uma transação consistente, em lotes de 100 registros, e não exigem `mysqldump`. Guarde os backups em local privado, de preferência em outro dispositivo, e teste a restauração periodicamente.
 
-Os arquivos são preparados em uma pasta temporária do sistema e enviados após a geração completa. Não ficam salvos em uma pasta pública do projeto. As leituras usam uma transação consistente e lotes de 100 registros; evite executar migrações de estrutura enquanto gera um backup. Não há alteração no banco de origem nem necessidade de instalar `mysqldump` para baixar o backup pela aplicação.
+### Restaurar um backup
 
-Faça backups regularmente e antes de migrações ou alterações importantes. Guarde cópias em local privado, preferencialmente em outro dispositivo, e teste a restauração periodicamente. Os nomes dos downloads contêm data e hora UTC com sufixo `Z`.
-
-### Restaurar um backup SQL
-
-Restaure primeiro em **um banco novo e vazio**. O arquivo não escolhe o banco de destino e não remove tabelas existentes. Não reimporte `database.sql` nem as migrações antes do backup: o arquivo já contém a estrutura completa.
-
-Pelo terminal, substitua host, porta, usuário e caminho pelos valores do seu ambiente. O cliente solicitará a senha:
+Restaure sempre em **um banco novo e vazio**. O arquivo já contém a estrutura completa; não importe `database.sql` nem as migrações antes.
 
 ```bash
-mysql -h 127.0.0.1 -P 3306 -u root -p -e "CREATE DATABASE gerenciador_restaurado CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-mysql -h 127.0.0.1 -P 3306 -u root -p gerenciador_restaurado < /caminho/backup-estoque.sql
+mysql -u root -p -e "CREATE DATABASE gerenciador_restaurado CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root -p gerenciador_restaurado < /caminho/backup-estoque.sql
 ```
 
-No phpMyAdmin, crie um banco vazio com `utf8mb4_unicode_ci`, selecione-o, abra **Importar** e escolha o arquivo SQL. Em ambos os casos, a conta MySQL usada na restauração precisa de permissão para criar tabelas e inserir dados.
+No phpMyAdmin: crie um banco vazio com `utf8mb4_unicode_ci`, selecione-o e use **Importar**.
 
-Confira produtos, quantidades, preços e contas restauradas. As senhas de acesso serão as que existiam no momento do backup. Para colocar a cópia em uso, faça a troca em uma janela de manutenção: encerre as sessões PHP antigas usando os recursos do seu servidor, ajuste `DB_NAME` e as demais configurações de conexão para o novo banco e entre novamente. Isso evita reutilizar uma sessão anterior com permissões que possam ter mudado desde o backup. Preserve o banco anterior até confirmar o funcionamento da restauração.
+Confira os dados restaurados. Para colocar a cópia em uso, faça a troca em uma janela de manutenção: encerre as sessões PHP antigas, ajuste `DB_NAME` no `.env` e entre novamente. Preserve o banco anterior até confirmar que a restauração funcionou.
 
-## Verificações
+## Falhas e logs
 
-Execute os testes de regressão de validação e formulários (não exigem banco de dados):
+Falhas de banco retornam HTTP 503 com uma mensagem amigável, e erros inesperados retornam HTTP 500, sempre sem detalhes técnicos na página. Em falhas ao cadastrar ou editar, os dados digitados permanecem no formulário; antes de repetir a operação, confira na lista se ela foi aplicada.
+
+Os detalhes vão para o log de erros do PHP com o prefixo `[estoque]` (operação, SQLSTATE, mensagem, arquivo e linha; nunca senhas ou dados do formulário). No servidor embutido, o log aparece no terminal. Para outro destino, configure `error_log` no `php.ini` com um caminho fora da pasta pública e de acesso restrito.
+
+## Testes
 
 ```bash
+# Validação, formulários, filtros, paginação e .env (sem banco de dados)
 php tests/regression.php
-```
 
-O preço aceita valores de `0` a `99.999.999,99`, com até duas casas decimais: `12,50`, `1.234,56` ou `12.50`. O agrupamento por milhares exige vírgula decimal para evitar ambiguidades: `1.234` sozinho é rejeitado. O valor só é convertido para o formato do banco após a validação, sem arredondamento. Na edição, o preço é exibido com vírgula. A descrição respeita o limite de 65.535 bytes do campo `TEXT`.
-
-Para testar as respostas HTTP com o banco indisponível (requer Python 3 e permissão para abrir um servidor local; não altera um banco real):
-
-```bash
+# Respostas HTTP com o banco indisponível (requer Python 3)
 python3 tests/database-errors.py
-```
 
-### Testes de integração com MySQL
-
-Requisitos adicionais: Python 3, MySQL 8 com os executáveis `mysql` e `mysqld` no `PATH`, e permissão para criar uma pasta temporária e abrir portas locais. A suíte usa sockets Unix e a inicialização nativa do MySQL 8; foi validada em Linux com MySQL 8.4.
-
-Execute a partir da pasta do projeto:
-
-```bash
+# Integração completa com MySQL 8 descartável (requer Python 3, mysql e mysqld no PATH)
 python3 tests/mysql-integration.py
 ```
 
-O comando inicializa uma instância MySQL descartável e um servidor PHP em `127.0.0.1`, usando portas disponíveis, socket exclusivo e credenciais próprias. Não é necessário iniciar nem configurar o serviço MySQL do projeto. A suíte ignora as credenciais `DB_*` herdadas e os arquivos de configuração do cliente MySQL, recria o banco temporário antes de cada teste e encerra os servidores e remove os dados ao terminar.
-
-Os 25 testes verificam instalação, migrações, os quatro fluxos de produtos, busca/ordenação/paginação, estoque, validação, escape HTML, CSRF e falhas SQL. Também verificam autenticação, permissões, gestão de usuários, sessões, CSV com mais de uma página e proteção contra fórmulas, autorização do backup e restauração real em outro banco temporário. As gravações feitas por HTTP são conferidas diretamente no banco. Uma falha faz o comando terminar com código diferente de zero e indicar o teste afetado.
-
-## Falhas do banco e logs
-
-Falhas de conexão ou consulta retornam HTTP 503 com uma mensagem amigável. Em falhas de cadastro ou edição, os dados preenchidos permanecem no formulário. Antes de repetir uma gravação cuja confirmação falhou, consulte a lista para conferir se ela foi aplicada.
-
-Os detalhes técnicos são enviados ao log de erros do PHP com o prefixo `[estoque]`: operação, SQLSTATE, código do driver, mensagem, arquivo e linha. Consulte o log configurado no PHP/Apache; no servidor embutido, a saída normalmente aparece no terminal. Para escolher outro destino, configure `error_log` no `php.ini` com um caminho fora da pasta pública e permissão de escrita para o PHP. Restrinja o acesso aos logs, pois mensagens do driver podem conter informações sobre o banco.
+A suíte de integração inicializa uma instância MySQL temporária e um servidor PHP próprios, com portas, socket e credenciais exclusivos; não usa o MySQL do projeto nem as variáveis `DB_*` locais. Os 31 testes cobrem instalação e migrações, os quatro fluxos do CRUD, busca, filtros, ordenação e paginação, escape HTML, CSRF, cabeçalhos de segurança, arquivos privados não servidos, falhas SQL, autenticação, permissões, sessões, CSV e backup com restauração real. Ao final, tudo é removido.
 
 ## Estrutura
 
 ```text
 gerenciador-produtos/
-├── assets/style.css
-├── config/database.php
-├── includes/
-│   ├── bootstrap.php
-│   ├── autenticacao.php
-│   ├── exportacao.php
-│   ├── falhas-banco.php
-│   ├── footer.php
-│   ├── header.php
-│   ├── listagem.php
-│   └── paginacao.php
-├── create.php
-├── backup.php
-├── database.sql
-├── delete.php
-├── edit.php
-├── exportar.php
-├── form.php
-├── index.php
-├── login.php
-├── logout.php
-├── senha.php
-├── usuarios.php
-├── scripts/criar-admin.php
-├── migrations/
-│   ├── 001_controle_quantidade.sql
-│   └── 002_login_permissoes.sql
-└── tests/
-    ├── database-errors.py
-    ├── fixtures/produtos_antes_quantidade.sql
-    ├── mysql-integration.py
-    └── regression.php
+├── public/                 # Única pasta acessível pela web
+│   ├── index.php           # Lista de produtos (busca, filtros, paginação)
+│   ├── produto-novo.php    # Cadastro
+│   ├── produto-editar.php  # Edição
+│   ├── produto-excluir.php # Exclusão (POST)
+│   ├── login.php, logout.php, senha.php
+│   ├── usuarios.php        # Gestão de usuários (admin)
+│   ├── exportar.php        # Download CSV
+│   ├── backup.php          # Download do backup SQL (admin)
+│   └── assets/             # style.css e app.js
+├── src/                    # Lógica da aplicação
+│   ├── bootstrap.php       # Inicialização: configuração, erros, sessão, cabeçalhos
+│   ├── http.php            # Escape, CSRF, mensagens, redirecionamento, templates
+│   ├── banco.php           # Conexão única e registro de falhas
+│   ├── produtos.php        # Validação e consultas de produtos
+│   ├── listagem.php        # Filtros, ordenação e links da listagem
+│   ├── paginacao.php
+│   ├── autenticacao.php    # Login, sessão e permissões
+│   ├── usuarios.php        # Validação e operações de usuários
+│   ├── formatacao.php      # Preços em formato brasileiro
+│   └── exportacao.php      # CSV e backup
+├── templates/              # HTML das páginas (layout, formulários, listas)
+├── config/                 # Leitura do .env e conexão PDO
+├── migrations/             # Atualizações de bancos existentes
+├── scripts/criar-admin.php # Criação do primeiro administrador (terminal)
+├── tests/
+├── database.sql            # Criação do banco do zero
+├── .env.example
+├── .htaccess               # Redireciona para public/ no Apache/XAMPP
+└── LICENSE
 ```
+
+Cada página em `public/` segue o mesmo fluxo: verifica a permissão, lê a requisição, chama as funções de `src/` e renderiza um template com `renderizar()`. Os templates recebem só as variáveis que a página passa e escapam toda saída com `e()`.
 
 ## Modelo de dados
 
-A tabela `produtos` usa `id` como chave primária auto incremento, `nome` como `VARCHAR(120)`, `descricao` como `TEXT`, `preco` como `DECIMAL(10,2) UNSIGNED` e `quantidade` e `estoque_minimo` como `INT UNSIGNED NOT NULL DEFAULT 0`. Os campos de data registram a criação e a última atualização.
+- **`produtos`:** `id` (PK, auto incremento), `nome` `VARCHAR(120)`, `descricao` `TEXT`, `preco` `DECIMAL(10,2)` com `CHECK (preco >= 0)`, `quantidade` e `estoque_minimo` `INT UNSIGNED`, `criado_em` e `atualizado_em`. Índices em `nome`, `criado_em` e `preco`.
+- **`usuarios`:** `id` (PK), `nome`, `email` (único), `senha_hash` (bcrypt), `perfil` (`consulta`, `editor` ou `admin`), `ativo`, `versao_sessao` (invalida sessões), `tentativas` e `bloqueado_ate` (bloqueio de login) e `criado_em`.
 
-A tabela `usuarios` contém nome, e-mail único, hash bcrypt da senha, perfil, situação, versão de sessão e controle de tentativas de login. A sessão armazena apenas a identificação, versão e tempos de acesso; o perfil e a situação são consultados no banco.
+As tabelas ainda não se relacionam, por isso não há chaves estrangeiras.
+
+## Licença
+
+Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
