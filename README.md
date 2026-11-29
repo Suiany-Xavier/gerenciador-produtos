@@ -4,6 +4,21 @@ Aplicação web em PHP e MySQL para cadastrar, consultar, editar, pesquisar e ex
 
 Feita em PHP puro, sem frameworks, para praticar os fundamentos de uma aplicação web segura: organização em camadas, consultas preparadas, controle de sessão e permissões, tratamento de falhas e testes automatizados.
 
+## Acesso rápido para avaliação
+
+Com o XAMPP instalado, o projeto copiado para `htdocs/gerenciador-produtos` e o Apache e o MySQL iniciados (detalhes em [Como executar no XAMPP](#como-executar-no-xampp-windows-e-linux)):
+
+1. Importe o `database.sql` (phpMyAdmin → **Importar**, ou `mysql -u root < database.sql`).
+2. Importe em seguida o `database-demo.sql`, que cria um administrador de demonstração e 12 produtos de exemplo. Pode ser importado de novo sem duplicar nada.
+3. Copie o `.env.example` para `.env` (ele já vem com `DB_USER=root` e senha vazia, o padrão do XAMPP).
+4. Abra `http://localhost/gerenciador-produtos/` e entre com:
+
+| E-mail              | Senha               |
+| ------------------- | ------------------- |
+| `admin@exemplo.com` | `Demo-Estoque-2026` |
+
+> **Atenção:** esse usuário e essa senha servem só para demonstração. Como a senha é pública, não importe o `database-demo.sql` em um ambiente real. Se for continuar usando o banco, troque a senha em **Alterar senha** ou exclua o usuário.
+
 ## Telas
 
 ![Lista de produtos com filtros e resumo do estoque](docs/screenshots/lista-produtos.png)
@@ -378,6 +393,7 @@ gerenciador-produtos/
 ├── tests/                  # Testes de regressão e de integração
 ├── docs/screenshots/       # Imagens usadas neste README
 ├── database.sql            # Criação do banco do zero
+├── database-demo.sql       # Opcional: admin de demonstração e 12 produtos de exemplo
 ├── .env.example
 ├── .htaccess               # Redireciona para public/ no Apache/XAMPP
 └── LICENSE
